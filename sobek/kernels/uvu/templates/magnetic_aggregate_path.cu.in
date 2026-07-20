@@ -1,0 +1,11 @@
+    if (path_index == {{PATH_INDEX}} && channel < {{CHANNELS}}) {
+{{DECLARATIONS}}
+      for (int64_t edge = row_ptr[node]; edge < row_ptr[node + 1]; ++edge) {
+        const int64_t src = cols[edge];
+{{COUPLED_DECLARATIONS}}
+{{ANGULAR}}
+{{PHI_LOADS}}
+{{UPDATES}}
+      }
+{{STORES}}
+    }

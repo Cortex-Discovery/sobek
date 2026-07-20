@@ -1,0 +1,16 @@
+    // Edge subgroup contracts one path across its owned input channels.
+    for (int input = edge_lane; input < {{IN_CHANNELS}};
+         input += {{EDGE_WIDTH}}) {
+{{X_VALUES}}
+{{DX_VALUES}}
+{{PRIMAL_VALUES}}
+{{DIRECTIONAL_VALUES}}
+{{Q_DECLARATIONS}}
+      #pragma unroll
+      for (int emb = 0; emb < {{PHI_DIM}}; ++emb) {
+        const float phi_value = phi_edge[emb];
+{{DPHI_VALUE}}
+{{EMBEDDING_UPDATES}}
+      }
+{{GRAD_SH_UPDATES}}
+    }

@@ -1,0 +1,20 @@
+// Complete the tied-channel radial contraction directly into ir_mul output.
+__global__ void sobek_uvu_add_{{GROUP_INDEX}}(
+    const float* __restrict__ aggregate,
+    const float* __restrict__ radial_linear, int64_t node_start,
+    int64_t node_count, float* __restrict__ out) {
+  for (int64_t index = blockIdx.x * blockDim.x + threadIdx.x;
+       index < node_count * {{OUTPUTS_PER_NODE}};
+       index += gridDim.x * blockDim.x) {
+    const int64_t row = index / {{CHANNELS}};
+    const int channel = index - row * {{CHANNELS}};
+    const int64_t local_node = row / {{DIM_OUT}};
+    const int m_out = row - local_node * {{DIM_OUT}};
+    float value = 0.0f;
+    #pragma unroll
+    for (int emb = 0; emb < {{PHI_DIM}}; ++emb) {
+{{PATH_UPDATES}}
+    }
+    out[{{OUT_INDEX}}] = value;
+  }
+}

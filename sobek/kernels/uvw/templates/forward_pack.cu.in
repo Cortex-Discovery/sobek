@@ -1,0 +1,8 @@
+// Pack disjoint path weights into one contiguous [group.inner, V] GEMM matrix.
+__global__ void sobek_receiver_pack_{{GROUP_INDEX}}(
+    const float* __restrict__ radial_linear, float* __restrict__ packed) {
+  for (int64_t index = blockIdx.x * blockDim.x + threadIdx.x;
+       index < {{PACKED_ELEMENTS}}; index += gridDim.x * blockDim.x) {
+{{PATH_BLOCKS}}
+  }
+}

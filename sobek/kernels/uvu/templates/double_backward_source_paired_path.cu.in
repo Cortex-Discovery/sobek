@@ -1,0 +1,14 @@
+      // Two adjacent paths share radial loads during source-CSR traversal.
+      {
+        float radial_0 = 0.0f;
+        float d_radial_0 = 0.0f;
+        float radial_1 = 0.0f;
+        float d_radial_1 = 0.0f;
+{{RADIAL_UPDATES}}
+        {
+{{FIRST_PATH_UPDATES}}
+        }
+        {
+{{SECOND_PATH_UPDATES}}
+        }
+      }

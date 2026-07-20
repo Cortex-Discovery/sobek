@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sobek"
+version = "0.1.0"
+description = "Memory-efficient equivariant tensor-product convolution kernels"
+requires-python = ">=3.11"
+dependencies = [
+    "torch>=2.12",
+    "cgen>=2025.1",
+]
+
+[project.optional-dependencies]
+cuda = [
+    "openequivariance",
+]
+benchmarks = [
+    "e3nn",
+    "matplotlib>=3.11.0",
+    "numpy>=2.0",
+    "openequivariance",
+    "torch-geometric==2.8.0",
+]
+dev = [
+    "pytest",
+]
+
+[tool.setuptools.packages.find]
+include = ["sobek*"]
+exclude = ["tests*"]
+
+[tool.setuptools.package-data]
+sobek = ["kernels/**/*.cu.in"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

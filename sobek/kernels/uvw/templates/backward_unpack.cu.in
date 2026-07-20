@@ -1,0 +1,9 @@
+// Scatter a dense group grad-A matrix into canonical radial-path storage.
+__global__ void sobek_si_unpack_grad_a_{{OUT_START}}(
+    const float* __restrict__ grad_a,
+    float* __restrict__ grad_radial_linear) {
+  for (int64_t index = blockIdx.x * blockDim.x + threadIdx.x;
+       index < {{ELEMENT_COUNT}}; index += gridDim.x * blockDim.x) {
+{{PATH_BLOCKS}}
+  }
+}

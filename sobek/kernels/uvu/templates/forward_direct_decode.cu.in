@@ -1,0 +1,2 @@
+    const int64_t node = work / {{CHANNEL_TILES}};
+    const int channel = (work - node * {{CHANNEL_TILES}}) * 32 + lane;

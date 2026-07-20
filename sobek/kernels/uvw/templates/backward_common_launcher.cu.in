@@ -1,0 +1,18 @@
+  {
+    // All receiver groups share one bounded node chunk and one source traversal.
+    const int64_t chunk_nodes = source_chunk_nodes[{{COMMON_SLOT}}];
+{{FIXED_ALLOCATIONS}}
+{{GRAD_S_ALLOCATIONS}}
+{{PACK_LAUNCHES}}
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
+    for (int64_t node_start = 0; node_start < x.size(0);
+         node_start += chunk_nodes) {
+      const int64_t node_count = std::min<int64_t>(
+          chunk_nodes, x.size(0) - node_start);
+{{GROUP_CHUNKS}}
+{{SOURCE_LAUNCHES}}
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+    }
+{{UNPACK_LAUNCHES}}
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
+  }

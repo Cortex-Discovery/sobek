@@ -1,0 +1,11 @@
+    if (index >= {{START}} && index < {{END}}) {
+      const int64_t path_index = index - {{START}};
+      const int64_t group_index = index - {{GROUP_START}};
+      const int64_t emb = path_index / {{PATH_MATRIX_SIZE}};
+      const int64_t local = path_index - emb * {{PATH_MATRIX_SIZE}};
+      const int64_t source = emb * {{WEIGHT_NUMEL}}
+          + {{WEIGHT_OFFSET}} + local;
+{{RADIAL_STORE}}
+{{D_RADIAL_STORE}}
+{{DUAL_STORE}}
+    }

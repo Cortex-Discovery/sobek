@@ -1,0 +1,8 @@
+      {
+        const float output_adjoint = grad_out[{{GRAD_OUT_INDEX}}];
+        const float input_value = x[{{X_INDEX}}];
+        float directional_input_value = 0.0f;
+        if (active_dx)
+          directional_input_value = d_x[{{X_INDEX}}];
+{{OCCURRENCE_UPDATES}}
+      }

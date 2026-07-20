@@ -1,0 +1,14 @@
+// Reduce two bounded node aggregates with one disjoint parameter schedule.
+__global__ void sobek_uvu_directional_grad_a_{{FIRST_INDEX}}_{{SECOND_INDEX}}(
+    const float* __restrict__ aggregate_first,
+    const float* __restrict__ aggregate_second, int64_t node_count,
+    float* __restrict__ grad_radial_linear) {
+  const int lane = threadIdx.x & 31;
+  const int warp = threadIdx.x / 32;
+  const int warps_per_block = blockDim.x / 32;
+  for (int parameter_work = blockIdx.x * warps_per_block + warp;
+       parameter_work < {{WORK_COUNT}};
+       parameter_work += gridDim.x * warps_per_block) {
+{{PATH_BLOCKS}}
+  }
+}

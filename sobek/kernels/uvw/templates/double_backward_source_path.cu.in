@@ -1,0 +1,13 @@
+    {
+{{MATRIX_VALUES}}
+{{DIRECTIONAL_MATRIX_VALUES}}
+{{H_DECLARATIONS}}
+{{DH_DECLARATIONS}}
+      #pragma unroll {{EMBEDDING_UNROLL}}
+      for (int emb = 0; emb < {{PHI_DIM}}; ++emb) {
+        const float phi_value = phi_edge[emb];
+{{DPHI_LOAD}}
+{{EMBEDDING_UPDATES}}
+      }
+{{ANGULAR_UPDATES}}
+    }

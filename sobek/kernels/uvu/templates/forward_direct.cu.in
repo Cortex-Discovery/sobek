@@ -1,0 +1,27 @@
+// Direct tied-channel execution avoids the retained node aggregate. One warp
+// owns a receiver/channel tile and shares graph and angular loads across groups.
+__global__ void sobek_uvu_direct_{{KERNEL_NAME}}(
+    const float* __restrict__ x, const float* __restrict__ sh,
+    const float* __restrict__ phi,
+    const float* __restrict__ radial_linear,
+    const int64_t* __restrict__ cols,
+    const int64_t* __restrict__ row_ptr, int64_t node_count,
+    float* __restrict__ out) {
+  const int lane = threadIdx.x & 31;
+  const int warp = threadIdx.x / 32;
+  const int warps_per_block = blockDim.x / 32;
+  for (int64_t work = blockIdx.x * warps_per_block + warp;
+       work < {{WORK_COUNT}};
+       work += gridDim.x * warps_per_block) {
+{{WORK_DECODE}}
+    if (channel < {{CHANNELS}}) {
+{{VALUE_DECLARATIONS}}
+{{EDGE_BOUNDS}}
+      for (int64_t edge = {{EDGE_START}}; edge < {{EDGE_END}}; ++edge) {
+        const int64_t src = cols[edge];
+{{PATH_BLOCKS}}
+      }
+{{STORES}}
+    }
+  }
+}

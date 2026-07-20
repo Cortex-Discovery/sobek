@@ -1,0 +1,47 @@
+// Staged source kernel consumes one receiver-group aggregate without atomics.
+__global__ void {{KERNEL_NAME}}(
+    const float* __restrict__ grad_s, const float* __restrict__ sh,
+    const float* __restrict__ phi,
+    const int64_t* __restrict__ rows,
+    const int64_t* __restrict__ source_perm,
+    const int64_t* __restrict__ source_row_ptr,
+    const int64_t* __restrict__ chunk_source_perm,
+    const int64_t* __restrict__ chunk_source_nodes,
+    const int64_t* __restrict__ chunk_source_edge_ptr,
+    const int64_t* __restrict__ chunk_source_pair_ptr,
+    bool use_chunk_index, int64_t chunk_index, int64_t source_count,
+    int64_t node_start, int64_t node_count, float* __restrict__ grad_x) {
+  const int64_t pair_begin = use_chunk_index
+      ? chunk_source_pair_ptr[chunk_index] : 0;
+  const int64_t active_source_count = use_chunk_index
+      ? chunk_source_pair_ptr[chunk_index + 1] - pair_begin : source_count;
+  for (int64_t work = blockIdx.x * blockDim.x + threadIdx.x;
+       work < active_source_count * {{COMPONENT_COUNT}};
+       work += gridDim.x * blockDim.x) {
+    const int64_t active_source = work / {{COMPONENT_COUNT}};
+    const int component = work - active_source * {{COMPONENT_COUNT}};
+    const int64_t pair = pair_begin + active_source;
+    const int64_t src = use_chunk_index
+        ? chunk_source_nodes[pair] : active_source;
+    const int input = component / {{DIM_IN}};
+    const int m_in = component - input * {{DIM_IN}};
+    float value = 0.0f;
+    const int64_t ordered_begin = use_chunk_index
+        ? chunk_source_edge_ptr[pair] : source_row_ptr[src];
+    const int64_t ordered_end = use_chunk_index
+        ? chunk_source_edge_ptr[pair + 1] : source_row_ptr[src + 1];
+    for (int64_t ordered = ordered_begin; ordered < ordered_end; ++ordered) {
+      const int64_t edge = use_chunk_index
+          ? chunk_source_perm[ordered] : source_perm[ordered];
+      const int64_t receiver = rows[edge];
+      if (!use_chunk_index
+          && (receiver < node_start || receiver >= node_start + node_count))
+        continue;
+      const int64_t local_node = receiver - node_start;
+      switch (m_in) {
+{{M_IN_CASES}}
+      }
+    }
+    grad_x[{{GRAD_X_INDEX}}] += value;
+  }
+}

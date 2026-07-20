@@ -1,0 +1,7 @@
+    if (index >= {{START}} && index < {{END}}) {
+      const int64_t path_index = index - {{START}};
+      const int64_t emb = path_index / {{PATH_WIDTH}};
+      const int64_t local = path_index - emb * {{PATH_WIDTH}};
+      packed[index] = radial_linear[emb * {{WEIGHT_NUMEL}}
+          + {{WEIGHT_OFFSET}} + local];
+    }

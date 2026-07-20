@@ -1,0 +1,33 @@
+// Source-CSR traversal fuses every compatible receiver group without atomics.
+__global__ void sobek_si_fused_source_grad_x(
+    {{GRAD_S_ARGUMENTS}},
+    const float* __restrict__ sh, const float* __restrict__ phi,
+    const int64_t* __restrict__ rows,
+    const int64_t* __restrict__ source_perm,
+    const int64_t* __restrict__ source_row_ptr,
+    const int64_t* __restrict__ chunk_source_perm,
+    const int64_t* __restrict__ chunk_source_nodes,
+    const int64_t* __restrict__ chunk_source_edge_ptr,
+    const int64_t* __restrict__ chunk_source_pair_ptr,
+    bool use_chunk_index, int64_t chunk_index,
+    int64_t node_start, int64_t node_count, int64_t source_count,
+    float* __restrict__ grad_x) {
+{{SHARED_SOURCE_STATE}}
+  const int lane = threadIdx.x & 31;
+  const int warp = threadIdx.x / 32;
+  const int warps_per_block = blockDim.x / 32;
+  const int64_t pair_begin = use_chunk_index
+      ? chunk_source_pair_ptr[chunk_index] : 0;
+  const int64_t active_source_count = use_chunk_index
+      ? chunk_source_pair_ptr[chunk_index + 1] - pair_begin : source_count;
+  for (int64_t work = blockIdx.x * warps_per_block + warp;
+       work < active_source_count * {{INPUT_WARP_COUNT}};
+       work += gridDim.x * warps_per_block) {
+    const int64_t active_source = work / {{INPUT_WARP_COUNT}};
+    const int input_warp = work - active_source * {{INPUT_WARP_COUNT}};
+    const int64_t pair = pair_begin + active_source;
+    const int64_t node = use_chunk_index
+        ? chunk_source_nodes[pair] : active_source;
+{{INPUT_BLOCKS}}
+  }
+}

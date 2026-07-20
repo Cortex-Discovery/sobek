@@ -1,0 +1,34 @@
+// Build one bounded directional receiver aggregate for grad-A.
+template <bool all_active>
+__global__ void sobek_uvu_directional_aggregate_{{GROUP_INDEX}}(
+    const float* __restrict__ grad_out, const float* __restrict__ x,
+    const float* __restrict__ sh,
+    const float* __restrict__ phi, const float* __restrict__ d_x,
+    const float* __restrict__ d_sh, const float* __restrict__ d_phi,
+    bool active_dx, bool active_dsh, bool active_dphi,
+    const int64_t* __restrict__ cols,
+    const int64_t* __restrict__ row_ptr, int64_t node_start,
+    int64_t node_count, float* __restrict__ aggregate) {
+  if constexpr (all_active) {
+    __builtin_assume(active_dx);
+    __builtin_assume(active_dsh);
+    __builtin_assume(active_dphi);
+  }
+  const int lane = threadIdx.x & 31;
+  const int warp = threadIdx.x / 32;
+  const int warps_per_block = blockDim.x / 32;
+  for (int64_t work = blockIdx.x * warps_per_block + warp;
+       work < node_count * {{WORK_PER_NODE}};
+       work += gridDim.x * warps_per_block) {
+    const int64_t local_node = work / {{WORK_PER_NODE}};
+    const int component = work - local_node * {{WORK_PER_NODE}};
+    const int path_embedding = component / {{CHANNEL_TILES}};
+    const int path_index = path_embedding / {{EMBEDDING_TILES}};
+    const int embedding_tile =
+        path_embedding - path_index * {{EMBEDDING_TILES}};
+    const int channel =
+        (component - path_embedding * {{CHANNEL_TILES}}) * 32 + lane;
+    const int64_t node = node_start + local_node;
+{{PATH_BLOCKS}}
+  }
+}

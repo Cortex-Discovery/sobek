@@ -1,0 +1,37 @@
+  // A source-owned subwarp accumulates second grad_x without atomics.
+  if (input_warp >= {{WARP_START}}
+      && input_warp < {{WARP_END}}) {
+    const int edge_lane = lane & {{EDGE_MASK}};
+    const int channel_group = lane / {{EDGE_WIDTH}};
+    const int input_base = (input_warp - {{WARP_START}}) * {{CHANNEL_TILE}}
+        + channel_group * {{CHANNEL_SUBTILE}};
+{{ACCUMULATORS}}
+    const int64_t ordered_begin = use_chunk_index
+        ? chunk_source_edge_ptr[pair] : source_row_ptr[node];
+    const int64_t ordered_end = use_chunk_index
+        ? chunk_source_edge_ptr[pair + 1] : source_row_ptr[node + 1];
+    for (int64_t ordered_base = ordered_begin;
+         ordered_base < ordered_end; ordered_base += {{EDGE_WIDTH}}) {
+      const int64_t ordered = ordered_base + edge_lane;
+      if (ordered >= ordered_end)
+        continue;
+      const int64_t edge = use_chunk_index
+          ? chunk_source_perm[ordered] : source_perm[ordered];
+      const int64_t receiver = rows[edge];
+      if (receiver < node_start || receiver >= node_start + node_count)
+        continue;
+      const int64_t local_receiver = receiver - node_start;
+      const float* sh_edge = sh + edge * {{SH_DIM}};
+      const float* d_sh_edge = d_sh + edge * {{SH_DIM}};
+      const float* phi_edge = phi + edge * {{PHI_DIM}};
+      const float* d_phi_edge = d_phi + edge * {{PHI_DIM}};
+{{PATH_BLOCKS}}
+    }
+    #pragma unroll
+    for (int offset = {{REDUCTION_START}}; offset > 0; offset /= 2) {
+{{REDUCTIONS}}
+    }
+    if (edge_lane == 0) {
+{{STORES}}
+    }
+  }

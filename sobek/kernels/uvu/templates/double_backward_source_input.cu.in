@@ -1,0 +1,14 @@
+    if (input_tile >= {{TILE_START}}
+        && input_tile < {{TILE_END}}) {
+      const int channel = (input_tile - {{TILE_START}}) * 32 + lane;
+      if (channel < {{CHANNELS}}) {
+{{ACCUMULATORS}}
+        for (int64_t ordered = source_row_ptr[node];
+             ordered < source_row_ptr[node + 1]; ++ordered) {
+          const int64_t edge = source_perm[ordered];
+          const int64_t receiver = rows[edge];
+{{PATH_BLOCKS}}
+        }
+{{STORES}}
+      }
+    }

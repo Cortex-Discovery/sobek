@@ -1,0 +1,96 @@
+// Static state sizes used by the runtime node-chunk plan.
+static constexpr int64_t sobek_db_state_per_node[{{GROUP_COUNT}}] = {
+    {{STATE_PER_NODE}}};
+
+// Execute the complete bounded UVW double-backward schedule in one extension.
+void sobek_receiver_double_backward_cuda(
+    torch::Tensor grad_out, torch::Tensor x, torch::Tensor sh,
+    torch::Tensor phi, torch::Tensor radial_linear, torch::Tensor cols,
+    torch::Tensor row_ptr, torch::Tensor rows, torch::Tensor source_perm,
+    torch::Tensor source_row_ptr, torch::Tensor d_x, torch::Tensor d_sh,
+    torch::Tensor d_phi, torch::Tensor d_radial_linear,
+    std::vector<torch::Tensor> chunk_source_perms,
+    std::vector<torch::Tensor> chunk_source_nodes,
+    std::vector<torch::Tensor> chunk_source_edge_ptrs,
+    std::vector<torch::Tensor> chunk_source_pair_ptrs,
+    std::vector<int64_t> source_chunk_nodes,
+    std::vector<torch::Tensor> receiver_aggregates,
+    std::vector<int64_t> plan_group_starts,
+    std::vector<int64_t> plan_group_ends,
+    std::vector<int64_t> plan_chunk_nodes, int64_t scratch_numel,
+    torch::Tensor grad_grad_out, torch::Tensor grad_x,
+    torch::Tensor grad_sh, torch::Tensor grad_phi,
+    torch::Tensor grad_radial_linear) {
+  const c10::cuda::CUDAGuard device_guard(x.device());
+  cudaDeviceProp prop;
+  C10_CUDA_CHECK(cudaGetDeviceProperties(&prop, x.get_device()));
+  const int sobek_sm_count = prop.multiProcessorCount;
+  auto stream = at::cuda::getCurrentCUDAStream();
+  cublasHandle_t handle = at::cuda::getCurrentCUDABlasHandle();
+  const float alpha = 1.0f;
+  const float zero = 0.0f;
+  const float one = 1.0f;
+  auto workspace = torch::empty(
+      {{{FIXED_NUMEL}} + scratch_numel}, x.options());
+  float* workspace_ptr = workspace.data_ptr<float>();
+{{PACK_LAUNCHES}}
+  C10_CUDA_KERNEL_LAUNCH_CHECK();
+  for (int64_t plan_index = 0;
+       plan_index < static_cast<int64_t>(plan_group_starts.size());
+       ++plan_index) {
+    const int64_t group_start = plan_group_starts[plan_index];
+    const int64_t group_end = plan_group_ends[plan_index];
+    int64_t source_slot = group_start;
+    if (chunk_source_pair_ptrs.size() > {{GROUP_COUNT}}
+        && chunk_source_pair_ptrs[{{GROUP_COUNT}}].numel() != 0
+        && source_chunk_nodes.size() > {{GROUP_COUNT}}
+        && source_chunk_nodes[{{GROUP_COUNT}}] > 0) {
+      source_slot = {{GROUP_COUNT}};
+    }
+    const bool use_chunk_index =
+        chunk_source_pair_ptrs.size() > source_slot
+        && chunk_source_pair_ptrs[source_slot].numel() != 0
+        && source_chunk_nodes.size() > source_slot
+        && source_chunk_nodes[source_slot] > 0;
+    const int64_t derivative_chunk_nodes = plan_chunk_nodes[plan_index];
+    const int64_t indexed_chunk_nodes = use_chunk_index
+        ? source_chunk_nodes[source_slot] : x.size(0);
+    for (int64_t node_start = 0; node_start < x.size(0);
+         node_start += derivative_chunk_nodes) {
+        const int64_t node_count = std::min<int64_t>(
+            derivative_chunk_nodes, x.size(0) - node_start);
+        int64_t state_offsets[{{GROUP_COUNT}}] = {};
+        int64_t state_elements = 0;
+        for (int64_t group_index = group_start; group_index < group_end;
+             ++group_index) {
+          state_elements = (state_elements + 3) & -4LL;
+          state_offsets[group_index] = state_elements;
+          state_elements += {{STATE_MULTIPLIER}} * node_count
+              * sobek_db_state_per_node[group_index];
+        }
+        state_elements = (state_elements + 3) & -4LL;
+        float* scratch = workspace_ptr + {{FIXED_NUMEL}};
+        float* grad_S_base = scratch;
+        float* dgrad_S_base = {{DGRAD_BASE}};
+        float* transient = scratch + {{PERSISTENT_EXPRESSION}};
+        for (int64_t group_index = group_start; group_index < group_end;
+             ++group_index) {
+          const int64_t state_offset = state_offsets[group_index];
+{{GROUP_BLOCKS}}
+        }
+        const int64_t source_chunk_begin = use_chunk_index
+            ? node_start / indexed_chunk_nodes : 0;
+        const int64_t source_chunk_end = use_chunk_index
+            ? (node_start + node_count + indexed_chunk_nodes - 1)
+                / indexed_chunk_nodes
+            : 1;
+        for (int64_t chunk_index = source_chunk_begin;
+             chunk_index < source_chunk_end; ++chunk_index) {
+{{SOURCE_LAUNCHES}}
+        }
+        C10_CUDA_KERNEL_LAUNCH_CHECK();
+    }
+  }
+{{UNPACK_LAUNCHES}}
+  C10_CUDA_KERNEL_LAUNCH_CHECK();
+}

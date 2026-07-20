@@ -1,0 +1,11 @@
+  // One channel owner evaluates one unpaired angular path.
+  for (int channel = edge_lane; channel < {{CHANNELS}};
+       channel += {{EDGE_WIDTH}}) {
+    float radial = 0.0f;
+    float d_radial = 0.0f;
+    float grad_radial = 0.0f;
+    float d_grad_radial = 0.0f;
+{{RADIAL_UPDATES}}
+{{TERM_UPDATES}}
+{{PHI_UPDATES}}
+  }

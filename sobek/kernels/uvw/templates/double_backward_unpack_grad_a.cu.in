@@ -1,0 +1,9 @@
+// Scatter every packed grad-A group into canonical parameter storage.
+__global__ void sobek_db_unpack_grad_a(
+    const float* __restrict__ workspace,
+    float* __restrict__ grad_radial_linear) {
+  for (int64_t index = blockIdx.x * blockDim.x + threadIdx.x;
+       index < {{ELEMENT_COUNT}}; index += gridDim.x * blockDim.x) {
+{{PATH_BLOCKS}}
+  }
+}

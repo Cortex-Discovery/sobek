@@ -1,0 +1,67 @@
+template <bool all_active>
+void sobek_uvu_directional_backward_impl(
+    torch::Tensor grad_out, torch::Tensor x, torch::Tensor sh,
+    torch::Tensor phi, torch::Tensor radial_linear, torch::Tensor d_x,
+    torch::Tensor d_sh, torch::Tensor d_phi,
+    torch::Tensor d_radial_linear, bool active_dx, bool active_dsh,
+    bool active_dphi, bool active_da, torch::Tensor cols,
+    torch::Tensor row_ptr, torch::Tensor rows, torch::Tensor source_perm,
+    torch::Tensor source_row_ptr, torch::Tensor grad_x,
+    torch::Tensor grad_sh, torch::Tensor grad_phi,
+    torch::Tensor grad_radial_linear) {
+  const c10::cuda::CUDAGuard device_guard(x.device());
+  if (x.size(0) == 0 || cols.numel() == 0) return;
+  cudaDeviceProp prop;
+  C10_CUDA_CHECK(cudaGetDeviceProperties(&prop, x.get_device()));
+  const int sobek_sm_count = prop.multiProcessorCount;
+  auto stream = at::cuda::getCurrentCUDAStream();
+  if (active_dsh || active_dphi || active_da) {
+    sobek_uvu_directional_grad_x<all_active><<<
+        sobek_sm_count * 4, 256, 0, stream>>>(
+        grad_out.data_ptr<float>(), sh.data_ptr<float>(), phi.data_ptr<float>(),
+        radial_linear.data_ptr<float>(), d_sh.data_ptr<float>(),
+        d_phi.data_ptr<float>(), d_radial_linear.data_ptr<float>(), active_dsh,
+        active_dphi, active_da, rows.data_ptr<int64_t>(),
+        source_perm.data_ptr<int64_t>(), source_row_ptr.data_ptr<int64_t>(),
+        x.size(0), grad_x.data_ptr<float>());
+  }
+  if (active_dx || active_dsh || active_dphi || active_da) {
+    sobek_uvu_directional_edge_grad<all_active><<<
+        sobek_sm_count * 4, 256, 0, stream>>>(
+        grad_out.data_ptr<float>(), x.data_ptr<float>(), sh.data_ptr<float>(),
+        phi.data_ptr<float>(), radial_linear.data_ptr<float>(),
+        d_x.data_ptr<float>(), d_sh.data_ptr<float>(), d_phi.data_ptr<float>(),
+        d_radial_linear.data_ptr<float>(), active_dx, active_dsh, active_dphi,
+        active_da, cols.data_ptr<int64_t>(), rows.data_ptr<int64_t>(),
+        cols.numel(), grad_sh.data_ptr<float>(), grad_phi.data_ptr<float>());
+  }
+  C10_CUDA_KERNEL_LAUNCH_CHECK();
+  if (active_dx || active_dsh || active_dphi) {
+{{GRAD_A_LAUNCHES}}
+  }
+}
+
+void sobek_uvu_directional_backward_cuda(
+    torch::Tensor grad_out, torch::Tensor x, torch::Tensor sh,
+    torch::Tensor phi, torch::Tensor radial_linear, torch::Tensor d_x,
+    torch::Tensor d_sh, torch::Tensor d_phi,
+    torch::Tensor d_radial_linear, bool active_dx, bool active_dsh,
+    bool active_dphi, bool active_da, torch::Tensor cols,
+    torch::Tensor row_ptr, torch::Tensor rows, torch::Tensor source_perm,
+    torch::Tensor source_row_ptr, torch::Tensor grad_x,
+    torch::Tensor grad_sh, torch::Tensor grad_phi,
+    torch::Tensor grad_radial_linear) {
+  if (active_dx && active_dsh && active_dphi && active_da) {
+    sobek_uvu_directional_backward_impl<true>(
+        grad_out, x, sh, phi, radial_linear, d_x, d_sh, d_phi,
+        d_radial_linear, active_dx, active_dsh, active_dphi, active_da, cols,
+        row_ptr, rows, source_perm, source_row_ptr, grad_x, grad_sh, grad_phi,
+        grad_radial_linear);
+  } else {
+    sobek_uvu_directional_backward_impl<false>(
+        grad_out, x, sh, phi, radial_linear, d_x, d_sh, d_phi,
+        d_radial_linear, active_dx, active_dsh, active_dphi, active_da, cols,
+        row_ptr, rows, source_perm, source_row_ptr, grad_x, grad_sh, grad_phi,
+        grad_radial_linear);
+  }
+}

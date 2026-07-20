@@ -1,0 +1,9 @@
+      // One UVU path contributes its primal and directional contractions.
+      {
+        float radial = 0.0f;
+        float d_radial = 0.0f;
+{{RADIAL_UPDATES}}
+{{COUPLED_DECLARATIONS}}
+{{ANGULAR_UPDATES}}
+{{OUTPUT_UPDATES}}
+      }

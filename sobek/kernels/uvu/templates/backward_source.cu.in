@@ -1,0 +1,21 @@
+// Source-owned deterministic grad_x. One warp owns a source/channel tile and
+// traverses its outgoing CSR edges in source_perm order.
+__global__ void sobek_uvu_source_grad_x(
+    const float* __restrict__ grad_out, const float* __restrict__ sh,
+    const float* __restrict__ phi,
+    const float* __restrict__ radial_linear,
+    const int64_t* __restrict__ rows,
+    const int64_t* __restrict__ source_perm,
+    const int64_t* __restrict__ source_row_ptr, int64_t source_count,
+    float* __restrict__ grad_x) {
+  const int lane = threadIdx.x & 31;
+  const int warp = threadIdx.x / 32;
+  const int warps_per_block = blockDim.x / 32;
+  for (int64_t work = blockIdx.x * warps_per_block + warp;
+       work < source_count * {{TILE_COUNT}};
+       work += gridDim.x * warps_per_block) {
+    const int64_t node = work / {{TILE_COUNT}};
+    const int input_tile = work - node * {{TILE_COUNT}};
+{{INPUT_BLOCKS}}
+  }
+}

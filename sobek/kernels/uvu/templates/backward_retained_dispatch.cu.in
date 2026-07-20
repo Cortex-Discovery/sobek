@@ -1,0 +1,8 @@
+  if (receiver_aggregates.size() == {{GROUP_COUNT}}) {
+    sobek_uvu_retained_grad_a<<<sobek_sm_count * 4, 256, 0, stream>>>(
+        {{RETAINED_ARGUMENTS}}, grad_out.data_ptr<float>(), x.size(0),
+        grad_radial_linear.data_ptr<float>());
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
+  } else {
+{{GRAD_A_LAUNCHERS}}
+  }

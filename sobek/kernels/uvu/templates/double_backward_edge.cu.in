@@ -1,0 +1,58 @@
+// Edge owners produce SH/phi Hessian-vector terms without atomics.
+template <bool all_active>
+__global__ void sobek_uvu_directional_edge_grad(
+    const float* __restrict__ grad_out, const float* __restrict__ x,
+    const float* __restrict__ sh, const float* __restrict__ phi,
+    const float* __restrict__ radial_linear,
+    const float* __restrict__ d_x, const float* __restrict__ d_sh,
+    const float* __restrict__ d_phi,
+    const float* __restrict__ d_radial_linear,
+    bool active_dx, bool active_dsh, bool active_dphi, bool active_da,
+    const int64_t* __restrict__ cols, const int64_t* __restrict__ rows,
+    int64_t edge_count, float* __restrict__ grad_sh,
+    float* __restrict__ grad_phi) {
+  if constexpr (all_active) {
+    __builtin_assume(active_dx);
+    __builtin_assume(active_dsh);
+    __builtin_assume(active_dphi);
+    __builtin_assume(active_da);
+  }
+  const int lane = threadIdx.x & 31;
+  const int edge_lane = lane & {{EDGE_MASK}};
+  const int edge_owner = lane / {{EDGE_WIDTH}};
+  const int warp = threadIdx.x / 32;
+  const int warps_per_block = blockDim.x / 32;
+  for (int64_t edge_base =
+           (blockIdx.x * warps_per_block + warp) * {{EDGES_PER_WARP}};
+       edge_base < edge_count;
+       edge_base += gridDim.x * warps_per_block * {{EDGES_PER_WARP}}) {
+    const int64_t edge = edge_base + edge_owner;
+    const bool edge_active = edge < edge_count;
+    float grad_sh_values[{{SH_DIM}}] = {0.0f};
+    float grad_phi_values[{{PHI_DIM}}] = {0.0f};
+    if (edge_active) {
+      const int64_t src = cols[edge];
+      const int64_t receiver = rows[edge];
+{{PATH_BLOCKS}}
+    }
+    #pragma unroll
+    for (int offset = {{REDUCTION_START}}; offset > 0; offset /= 2) {
+      #pragma unroll
+      for (int component = 0; component < {{SH_DIM}}; ++component)
+        grad_sh_values[component] += __shfl_down_sync(
+            0xffffffffu, grad_sh_values[component], offset, {{EDGE_WIDTH}});
+      #pragma unroll
+      for (int emb = 0; emb < {{PHI_DIM}}; ++emb)
+        grad_phi_values[emb] += __shfl_down_sync(
+            0xffffffffu, grad_phi_values[emb], offset, {{EDGE_WIDTH}});
+    }
+    if (edge_lane == 0 && edge_active) {
+      #pragma unroll
+      for (int component = 0; component < {{SH_DIM}}; ++component)
+        grad_sh[edge * {{SH_DIM}} + component] = grad_sh_values[component];
+      #pragma unroll
+      for (int emb = 0; emb < {{PHI_DIM}}; ++emb)
+        grad_phi[edge * {{PHI_DIM}} + emb] = grad_phi_values[emb];
+    }
+  }
+}

@@ -1,0 +1,5 @@
+    sobek_uvu_direct_{{KERNEL_NAME}}<<<
+        sobek_sm_count * 4, 256, 0, stream>>>(
+        x.data_ptr<float>(), sh.data_ptr<float>(), phi.data_ptr<float>(),
+        radial_linear.data_ptr<float>(), cols.data_ptr<int64_t>(),
+        row_ptr.data_ptr<int64_t>(), x.size(0), {{OUTPUT}}.data_ptr<float>());

@@ -1,0 +1,14 @@
+// Scatter the group GEMM result from [receiver * m_out, V] into ir_mul output.
+__global__ void sobek_receiver_add_{{GROUP_INDEX}}(
+    const float* __restrict__ factor_out, int64_t node_start,
+    int64_t node_count, float* __restrict__ out) {
+  for (int64_t index = blockIdx.x * blockDim.x + threadIdx.x;
+       index < node_count * {{OUTPUTS_PER_NODE}};
+       index += gridDim.x * blockDim.x) {
+    const int64_t row = index / {{OUT_CHANNELS}};
+    const int cout = index - row * {{OUT_CHANNELS}};
+    const int64_t local_node = row / {{DIM_OUT}};
+    const int m_out = row - local_node * {{DIM_OUT}};
+    out[{{OUT_INDEX}}] += factor_out[index];
+  }
+}

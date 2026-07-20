@@ -1,0 +1,50 @@
+// Edge-owned Hessian terms write SH and phi gradients deterministically.
+__global__ void sobek_db_edge_{{GROUP_INDEX}}(
+    const float* __restrict__ x, const float* __restrict__ sh,
+    const float* __restrict__ phi, const float* __restrict__ d_x,
+    const float* __restrict__ d_sh, const float* __restrict__ d_phi,
+    const int64_t* __restrict__ cols, const int64_t* __restrict__ rows,
+    const int64_t* __restrict__ row_ptr, int64_t node_start,
+    int64_t node_count, const float* __restrict__ grad_S,
+    const float* __restrict__ dgrad_S, float* __restrict__ grad_sh,
+    float* __restrict__ grad_phi) {
+  const int lane = threadIdx.x & 31;
+  const int warp = threadIdx.x / 32;
+  const int edge_lane = lane & {{EDGE_MASK}};
+  const int edge_group = lane / {{EDGE_WIDTH}};
+  const unsigned subgroup_mask = {{SUBGROUP_MASK}};
+  const int warps_per_block = blockDim.x / 32;
+{{SHARED_ANGULAR}}
+  const int64_t edge_begin = row_ptr[node_start];
+  const int64_t edge_end = row_ptr[node_start + node_count];
+  for (int64_t edge = edge_begin
+           + blockIdx.x * warps_per_block * {{EDGE_GROUPS}}
+           + warp * {{EDGE_GROUPS}} + edge_group;
+       edge < edge_end;
+       edge += gridDim.x * warps_per_block * {{EDGE_GROUPS}}) {
+    const int64_t local_node = rows[edge] - node_start;
+    const int64_t src = cols[edge];
+    const float* x_edge = x + src * {{X_DIM}};
+    const float* d_x_edge = d_x + src * {{X_DIM}};
+    const float* sh_edge = sh + edge * {{SH_DIM}};
+    const float* d_sh_edge = d_sh + edge * {{SH_DIM}};
+    const float* phi_edge = phi + edge * {{PHI_DIM}};
+    const float* d_phi_edge = d_phi + edge * {{PHI_DIM}};
+{{ANGULAR_POINTER}}
+{{PHI_DECLARATION}}
+{{SH_DECLARATION}}
+{{MATRIX_BUILDS}}
+    __syncwarp(subgroup_mask);
+{{PATH_BLOCKS}}
+    __syncwarp(subgroup_mask);
+    #pragma unroll
+    for (int offset = {{REDUCTION_START}}; offset > 0; offset /= 2) {
+{{PHI_REDUCE}}
+{{SH_REDUCE}}
+    }
+    if (edge_lane == 0) {
+{{PHI_STORE}}
+{{SH_STORE}}
+    }
+  }
+}

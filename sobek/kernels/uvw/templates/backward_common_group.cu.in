@@ -1,0 +1,20 @@
+    {
+      // Consume this group's slice inside one common all-group node chunk.
+      const int64_t row_count = node_count * {{ROWS_PER_NODE}};
+{{AGGREGATE_SETUP}}
+      auto packed_grad_out = torch::empty(
+          {row_count, {{OUT_CHANNELS}}}, x.options());
+      sobek_si_pack_grad_out_{{OUT_START}}<<<
+          sobek_sm_count * 4, 256, 0, stream>>>(grad_out.data_ptr<float>(),
+          node_start, node_count, packed_grad_out.data_ptr<float>());
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+      TORCH_CUDABLAS_CHECK(cublasGemmEx(handle, CUBLAS_OP_T, CUBLAS_OP_N,
+          {{INNER}}, row_count, {{OUT_CHANNELS}}, &alpha,
+          packed_radial_{{GROUP_INDEX}}.data_ptr<float>(), CUDA_R_32F,
+          {{OUT_CHANNELS}}, packed_grad_out.data_ptr<float>(), CUDA_R_32F,
+          {{OUT_CHANNELS}}, &zero,
+          grad_s_{{GROUP_INDEX}}.data_ptr<float>(), CUDA_R_32F, {{INNER}},
+          CUBLAS_COMPUTE_32F_PEDANTIC, CUBLAS_GEMM_DEFAULT));
+{{GRAD_A_GEMM}}
+{{EDGE_LAUNCH}}
+    }

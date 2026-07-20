@@ -1,0 +1,7 @@
+      {
+        float radial = 0.0f;
+{{RADIAL}}
+{{COUPLED_DECLARATIONS}}
+{{ANGULAR}}
+{{VALUE_UPDATES}}
+      }

@@ -1,0 +1,14 @@
+// Build the bounded receiver aggregate consumed by the grad-A GEMM.
+__global__ void {{KERNEL_NAME}}(
+    const float* __restrict__ x, const float* __restrict__ sh,
+    const float* __restrict__ phi, const int64_t* __restrict__ cols,
+    const int64_t* __restrict__ row_ptr, int64_t node_start,
+    int64_t node_count, float* __restrict__ aggregate) {
+  for (int64_t work = blockIdx.x * blockDim.x + threadIdx.x;
+       work < {{WORK_COUNT}};
+       work += gridDim.x * blockDim.x) {
+{{WORK_MAPPING}}
+    const int64_t node = node_start + local_node;
+{{PATH_BLOCKS}}
+  }
+}

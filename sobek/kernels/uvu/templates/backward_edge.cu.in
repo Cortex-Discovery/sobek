@@ -1,0 +1,38 @@
+// Edge-owned SH/phi gradients. A warp owns one or two independent edges;
+// subgroup reductions make every output deterministic without atomics.
+__global__ void {{KERNEL_NAME}}(
+    const float* __restrict__ grad_out, const float* __restrict__ x,
+    const float* __restrict__ sh, const float* __restrict__ phi,
+    const float* __restrict__ radial_linear,
+    const int64_t* __restrict__ cols, const int64_t* __restrict__ rows,
+    int64_t edge_count, float* __restrict__ grad_sh,
+    float* __restrict__ grad_phi) {
+  const int lane = threadIdx.x & 31;
+  const int edge_lane = lane & {{EDGE_MASK}};
+  const int edge_owner = lane / {{EDGE_WIDTH}};
+  const int warp = threadIdx.x / 32;
+  const int warps_per_block = blockDim.x / 32;
+  for (int64_t edge_base =
+           (blockIdx.x * warps_per_block + warp) * {{EDGES_PER_WARP}};
+       edge_base < edge_count;
+       edge_base += gridDim.x * warps_per_block * {{EDGES_PER_WARP}}) {
+    const int64_t edge = edge_base + edge_owner;
+    const bool edge_active = edge < edge_count;
+{{PHI_DECLARATION}}
+{{SH_DECLARATION}}
+    if (edge_active) {
+      const int64_t src = cols[edge];
+      const int64_t receiver = rows[edge];
+{{PATH_BLOCKS}}
+    }
+    #pragma unroll
+    for (int offset = {{REDUCTION_START}}; offset > 0; offset /= 2) {
+{{PHI_REDUCTION}}
+{{SH_REDUCTION}}
+    }
+    if (edge_lane == 0 && edge_active) {
+{{PHI_STORE}}
+{{SH_STORE}}
+    }
+  }
+}

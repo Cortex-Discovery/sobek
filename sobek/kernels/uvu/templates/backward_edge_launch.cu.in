@@ -1,0 +1,5 @@
+  {{KERNEL_NAME}}<<<sobek_sm_count * 4, 256, 0, stream>>>(
+      grad_out.data_ptr<float>(), x.data_ptr<float>(), sh.data_ptr<float>(),
+      phi.data_ptr<float>(), radial_linear.data_ptr<float>(),
+      cols.data_ptr<int64_t>(), rows.data_ptr<int64_t>(), cols.numel(),
+      grad_sh.data_ptr<float>(), grad_phi.data_ptr<float>());

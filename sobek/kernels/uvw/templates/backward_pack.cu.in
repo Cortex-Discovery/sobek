@@ -1,0 +1,8 @@
+// Pack discontiguous canonical radial paths into one dense group matrix.
+__global__ void sobek_si_pack_{{OUT_START}}(
+    const float* __restrict__ radial_linear, float* __restrict__ packed) {
+  for (int64_t index = blockIdx.x * blockDim.x + threadIdx.x;
+       index < {{ELEMENT_COUNT}}; index += gridDim.x * blockDim.x) {
+{{PATH_BLOCKS}}
+  }
+}

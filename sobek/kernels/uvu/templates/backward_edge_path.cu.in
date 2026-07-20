@@ -1,0 +1,8 @@
+  for (int channel = edge_lane; channel < {{CHANNELS}};
+       channel += {{EDGE_WIDTH}}) {
+{{RADIAL_DECLARATION}}
+{{RADIAL}}
+{{GRAD_RADIAL_DECLARATION}}
+{{TERM_UPDATES}}
+{{PHI_UPDATES}}
+  }

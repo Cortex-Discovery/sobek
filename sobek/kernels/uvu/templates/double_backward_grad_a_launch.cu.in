@@ -1,0 +1,24 @@
+  {
+    const int64_t chunk_nodes = std::min<int64_t>(x.size(0),
+        std::max<int64_t>(1, {{SCRATCH_BYTES}} / {{BYTES_PER_NODE}}));
+    auto aggregate = torch::empty(
+        {chunk_nodes, {{GROUP_INNER}}}, x.options());
+    for (int64_t node_start = 0; node_start < x.size(0);
+         node_start += chunk_nodes) {
+      const int64_t node_count = std::min<int64_t>(
+          chunk_nodes, x.size(0) - node_start);
+      sobek_uvu_directional_aggregate_{{GROUP_INDEX}}<all_active><<<
+          sobek_sm_count * 4, 256, 0, stream>>>(
+          grad_out.data_ptr<float>(), x.data_ptr<float>(),
+          sh.data_ptr<float>(), phi.data_ptr<float>(), d_x.data_ptr<float>(),
+          d_sh.data_ptr<float>(), d_phi.data_ptr<float>(), active_dx,
+          active_dsh, active_dphi, cols.data_ptr<int64_t>(),
+          row_ptr.data_ptr<int64_t>(), node_start, node_count,
+          aggregate.data_ptr<float>());
+      sobek_uvu_directional_grad_a_{{GROUP_INDEX}}<<<
+          sobek_sm_count * 4, 256, 0, stream>>>(
+          aggregate.data_ptr<float>(), node_count,
+          grad_radial_linear.data_ptr<float>());
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+    }
+  }

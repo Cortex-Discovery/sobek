@@ -1,0 +1,40 @@
+  {
+    // Retained aggregate storage may be shared by later derivative calls.
+    // Otherwise this group is processed in bounded node chunks.
+    const bool retained =
+        receiver_aggregates.size() > {{GROUP_INDEX}}
+        && receiver_aggregates[{{GROUP_INDEX}}].numel() != 0;
+    const int64_t chunk_nodes = retained ? x.size(0) :
+        std::min<int64_t>(x.size(0), std::max<int64_t>(1,
+            {{SCRATCH_BYTES}} / {{BYTES_PER_NODE}}));
+    auto aggregate = retained ? receiver_aggregates[{{GROUP_INDEX}}] :
+        torch::empty({chunk_nodes * {{DIM_OUT}}, {{INNER}}}, x.options());
+    auto radial = torch::empty({{{INNER}}, {{OUT_CHANNELS}}}, x.options());
+    auto factor_out = torch::empty(
+        {chunk_nodes * {{DIM_OUT}}, {{OUT_CHANNELS}}}, x.options());
+
+    sobek_receiver_pack_{{GROUP_INDEX}}<<<
+        sobek_sm_count * 4, 256, 0, stream>>>(
+        radial_linear.data_ptr<float>(), radial.data_ptr<float>());
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
+
+    for (int64_t node_start = 0; node_start < x.size(0);
+         node_start += chunk_nodes) {
+      const int64_t node_count = std::min<int64_t>(
+          chunk_nodes, x.size(0) - node_start);
+{{AGGREGATE_LAUNCH}}
+
+      // Contract the node-side angular aggregate with packed radial weights.
+      TORCH_CUDABLAS_CHECK(cublasGemmEx(
+          handle, CUBLAS_OP_N, CUBLAS_OP_N, {{OUT_CHANNELS}},
+          node_count * {{DIM_OUT}}, {{INNER}}, &alpha,
+          radial.data_ptr<float>(), CUDA_R_32F, {{OUT_CHANNELS}},
+          aggregate.data_ptr<float>(), CUDA_R_32F, {{INNER}}, &zero,
+          factor_out.data_ptr<float>(), CUDA_R_32F, {{OUT_CHANNELS}},
+          CUBLAS_COMPUTE_32F_PEDANTIC, CUBLAS_GEMM_DEFAULT));
+      sobek_receiver_add_{{GROUP_INDEX}}<<<
+          sobek_sm_count * 4, 256, 0, stream>>>(factor_out.data_ptr<float>(),
+          node_start, node_count, out.data_ptr<float>());
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+    }
+  }

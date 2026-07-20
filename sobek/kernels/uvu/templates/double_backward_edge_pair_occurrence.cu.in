@@ -1,0 +1,21 @@
+        {
+          const float path_adjoint = output_adjoint * {{COEFFICIENT}};
+          if (active_da)
+            grad_radial_{{PATH_INDEX}} +=
+                path_adjoint * input_value * sh[{{SH_INDEX}}];
+          float directional_angular = 0.0f;
+          if (active_dx)
+            directional_angular +=
+                directional_input_value * sh[{{SH_INDEX}}];
+          if (active_dsh)
+            directional_angular += input_value * d_sh[{{SH_INDEX}}];
+          d_grad_radial_{{PATH_INDEX}} +=
+              path_adjoint * directional_angular;
+          float directional_input =
+              d_radial_{{PATH_INDEX}} * input_value;
+          if (active_dx)
+            directional_input +=
+                radial_{{PATH_INDEX}} * directional_input_value;
+          grad_sh_values[{{SH_COMPONENT}}] +=
+              path_adjoint * directional_input;
+        }

@@ -1,0 +1,8 @@
+  {{KERNEL_NAME}}<all_active><<<
+      sobek_sm_count * 4, 256, 0, stream>>>(
+      x.data_ptr<float>(), sh.data_ptr<float>(), phi.data_ptr<float>(),
+      radial_linear.data_ptr<float>(), d_x.data_ptr<float>(),
+      d_sh.data_ptr<float>(), d_phi.data_ptr<float>(),
+      d_radial_linear.data_ptr<float>(), active_dx, active_dsh,
+      active_dphi, active_da, cols.data_ptr<int64_t>(),
+      row_ptr.data_ptr<int64_t>(), x.size(0), out.data_ptr<float>());

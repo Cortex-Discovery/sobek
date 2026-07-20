@@ -1,0 +1,36 @@
+  {
+    // Radial-only backward skips grad-S and streams bounded receiver aggregates.
+    const int64_t available = std::max<int64_t>({{BYTES_PER_NODE}},
+        {{SCRATCH_BYTES}} - {{FIXED_BYTES}});
+    const int64_t chunk_nodes = std::min<int64_t>(x.size(0),
+        std::max<int64_t>(1, available / {{BYTES_PER_NODE}}));
+{{AGGREGATE_ALLOCATION}}
+    auto packed_grad_out = torch::empty(
+        {chunk_nodes * {{ROWS_PER_NODE}}, {{OUT_CHANNELS}}}, x.options());
+    auto grad_a = torch::empty(
+        {{{INNER}}, {{OUT_CHANNELS}}}, x.options());
+    for (int64_t node_start = 0; node_start < x.size(0);
+         node_start += chunk_nodes) {
+      const int64_t node_count = std::min<int64_t>(
+          chunk_nodes, x.size(0) - node_start);
+      const int64_t row_count = node_count * {{ROWS_PER_NODE}};
+      const int64_t aggregate_offset = {{AGGREGATE_OFFSET}};
+{{AGGREGATE_LAUNCH}}
+      sobek_si_pack_grad_out_{{OUT_START}}<<<
+          sobek_sm_count * 4, 256, 0, stream>>>(grad_out.data_ptr<float>(),
+          node_start, node_count, packed_grad_out.data_ptr<float>());
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+      const float* beta = node_start == 0 ? &zero : &one;
+      TORCH_CUDABLAS_CHECK(cublasGemmEx(handle, CUBLAS_OP_N, CUBLAS_OP_T,
+          {{OUT_CHANNELS}}, {{INNER}}, row_count, &alpha,
+          packed_grad_out.data_ptr<float>(), CUDA_R_32F, {{OUT_CHANNELS}},
+          aggregate.data_ptr<float>() + aggregate_offset, CUDA_R_32F,
+          {{INNER}}, beta, grad_a.data_ptr<float>(), CUDA_R_32F,
+          {{OUT_CHANNELS}}, CUBLAS_COMPUTE_32F_PEDANTIC,
+          CUBLAS_GEMM_DEFAULT));
+    }
+    sobek_si_unpack_grad_a_{{OUT_START}}<<<
+        sobek_sm_count * 4, 256, 0, stream>>>(grad_a.data_ptr<float>(),
+        grad_radial_linear.data_ptr<float>());
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
+  }

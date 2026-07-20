@@ -1,0 +1,10 @@
+// Jointly pack every canonical A/dA path and fused adjoint matrix.
+__global__ void sobek_db_pack_radial(
+    const float* __restrict__ radial_linear,
+    const float* __restrict__ d_radial_linear,
+    float* __restrict__ workspace) {
+  for (int64_t index = blockIdx.x * blockDim.x + threadIdx.x;
+       index < {{ELEMENT_COUNT}}; index += gridDim.x * blockDim.x) {
+{{PATH_BLOCKS}}
+  }
+}

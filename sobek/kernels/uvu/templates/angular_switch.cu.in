@@ -1,0 +1,4 @@
+        // m_out selects the compile-time-expanded sparse CG contraction.
+        switch (m_out) {
+{{CASES}}
+        }

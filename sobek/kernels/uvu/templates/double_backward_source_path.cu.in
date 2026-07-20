@@ -1,0 +1,7 @@
+      // One unpaired path contributes to source-owned second grad_x.
+      {
+        float radial = 0.0f;
+        float d_radial = 0.0f;
+{{RADIAL_UPDATES}}
+{{PATH_UPDATES}}
+      }

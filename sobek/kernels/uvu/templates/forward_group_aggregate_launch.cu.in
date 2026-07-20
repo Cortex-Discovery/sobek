@@ -1,0 +1,5 @@
+      sobek_uvu_aggregate_{{GROUP_INDEX}}<<<
+          sobek_sm_count * 4, 256, 0, stream>>>(
+          x.data_ptr<float>(), sh.data_ptr<float>(), phi.data_ptr<float>(),
+          cols.data_ptr<int64_t>(), row_ptr.data_ptr<int64_t>(), node_start,
+          node_count, aggregate.data_ptr<float>());

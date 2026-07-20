@@ -1,0 +1,9 @@
+    if (path_index == {{PATH_INDEX}} && channel < {{CHANNELS}}) {
+{{VALUE_DECLARATIONS}}
+      for (int64_t edge = row_ptr[node]; edge < row_ptr[node + 1]; ++edge) {
+        const int64_t src = cols[edge];
+{{PHI_LOADS}}
+{{PATH_BLOCKS}}
+      }
+{{STORES}}
+    }

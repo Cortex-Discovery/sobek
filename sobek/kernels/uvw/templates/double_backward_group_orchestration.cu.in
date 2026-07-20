@@ -1,0 +1,27 @@
+      if (group_index == {{GROUP_INDEX}}) {
+        const int64_t row_count = node_count * {{DIM_OUT}};
+        const int64_t elements = row_count * {{INNER}};
+        int64_t transient_offset = 0;
+        float* S = scratch;
+        float* dS = scratch;
+{{S_SETUP}}
+{{DS_SETUP}}
+        transient_offset = (transient_offset + 3) & -4LL;
+        float* packed_grad_out = transient + transient_offset;
+        transient_offset += row_count * {{OUT_CHANNELS}};
+        transient_offset = (transient_offset + 3) & -4LL;
+        float* group_out = transient + transient_offset;
+{{AGGREGATE_LAUNCHES}}
+        sobek_db_pack_grad_out_{{GROUP_INDEX}}<<<
+            sobek_sm_count * 4, 256, 0, stream>>>(
+            grad_out.data_ptr<float>(), node_start, node_count,
+            packed_grad_out);
+{{GROUP_OUT_GEMMS}}
+        sobek_db_unpack_group_out_{{GROUP_INDEX}}<<<
+            sobek_sm_count * 4, 256, 0, stream>>>(
+            group_out, node_start, node_count,
+            grad_grad_out.data_ptr<float>());
+{{ADJOINT_GEMMS}}
+{{EDGE_LAUNCH}}
+{{GRAD_A_GEMM}}
+      }

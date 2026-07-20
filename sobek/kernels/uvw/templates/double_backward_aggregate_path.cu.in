@@ -1,0 +1,14 @@
+    // One thread builds primal/directional receiver state for one path input.
+    if (group_input >= {{INPUT_START}}
+        && group_input < {{INPUT_END}}) {
+      const int input = group_input - {{INPUT_START}};
+{{DECLARATIONS}}
+      for (int64_t edge = row_ptr[node]; edge < row_ptr[node + 1]; ++edge) {
+        const int64_t src = cols[edge];
+{{EDGE_LINES}}
+      }
+      #pragma unroll
+      for (int emb = 0; emb < {{PHI_DIM}}; ++emb) {
+{{STORES}}
+      }
+    }

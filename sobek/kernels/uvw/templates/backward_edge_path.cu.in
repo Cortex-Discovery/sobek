@@ -1,0 +1,15 @@
+    // Accumulate one tensor-product path for this edge-owned subgroup.
+    for (int input = edge_lane; input < {{IN_CHANNELS}}; input += {{EDGE_WIDTH}}) {
+      const float* grad_s_emb = grad_s
+          + local_node * {{GROUP_STATE_SIZE}}
+          + {{INNER_OFFSET}} + input;
+{{X_VALUES}}
+{{ANGULAR_VALUES}}
+{{SH_ACCUMULATORS}}
+      #pragma unroll
+      for (int emb = 0; emb < {{PHI_DIM}}; ++emb) {
+{{EMBEDDING_BODY}}
+        grad_s_emb += {{IN_CHANNELS}};
+      }
+{{GRAD_SH_TERMS}}
+    }

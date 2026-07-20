@@ -1,0 +1,16 @@
+// Pack one magnetic-major output sector for row-major channel GEMMs.
+__global__ void sobek_db_pack_grad_out_{{GROUP_INDEX}}(
+    const float* __restrict__ grad_out, int64_t node_start,
+    int64_t node_count, float* __restrict__ packed) {
+  for (int64_t index = blockIdx.x * blockDim.x + threadIdx.x;
+       index < node_count * {{GROUP_OUTPUT_SIZE}};
+       index += gridDim.x * blockDim.x) {
+    const int64_t row = index / {{OUT_CHANNELS}};
+    const int cout = index - row * {{OUT_CHANNELS}};
+    const int64_t local_node = row / {{DIM_OUT}};
+    const int m_out = row - local_node * {{DIM_OUT}};
+    const int64_t node = node_start + local_node;
+    packed[index] = grad_out[node * {{OUT_DIM}} + {{OUT_START}}
+        + m_out * {{OUT_CHANNELS}} + cout];
+  }
+}

@@ -1,0 +1,17 @@
+    // This thread owns one input channel for one receiver/output component.
+    if (group_input >= {{INPUT_START}}
+        && group_input < {{INPUT_END}}) {
+      const int input = group_input - {{INPUT_START}};
+      float values[{{PHI_DIM}}] = {0.0f};
+      for (int64_t edge = row_ptr[node]; edge < row_ptr[node + 1]; ++edge) {
+        const int64_t src = cols[edge];
+        float coupled = 0.0f;
+{{COUPLING_TERMS}}
+{{PHI_ACCUMULATE}}
+      }
+      #pragma unroll
+      for (int emb = 0; emb < {{PHI_DIM}}; ++emb)
+        aggregate[(local_node * {{DIM_OUT}} + {{M_OUT}}) * {{INNER}}
+            + {{INNER_OFFSET}} + emb * {{IN_CHANNELS}} + input]
+            = values[emb];
+    }

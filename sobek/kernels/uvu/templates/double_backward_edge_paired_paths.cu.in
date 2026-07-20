@@ -1,0 +1,16 @@
+  // Compatible paths share phi/radial loads and input/output values.
+  for (int channel = edge_lane; channel < {{CHANNELS}};
+       channel += {{EDGE_WIDTH}}) {
+    float radial_0 = 0.0f;
+    float d_radial_0 = 0.0f;
+    float grad_radial_0 = 0.0f;
+    float d_grad_radial_0 = 0.0f;
+    float radial_1 = 0.0f;
+    float d_radial_1 = 0.0f;
+    float grad_radial_1 = 0.0f;
+    float d_grad_radial_1 = 0.0f;
+{{RADIAL_UPDATES}}
+{{TERM_UPDATES}}
+{{FIRST_PHI_UPDATES}}
+{{SECOND_PHI_UPDATES}}
+  }

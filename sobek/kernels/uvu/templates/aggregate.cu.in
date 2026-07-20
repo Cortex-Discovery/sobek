@@ -1,0 +1,23 @@
+// One warp lane owns one tied UVU channel. A work item selects
+// (receiver, m_out, path), then deterministically traverses incoming edges.
+__global__ void sobek_uvu_aggregate_{{GROUP_INDEX}}(
+    const float* __restrict__ x, const float* __restrict__ sh,
+    const float* __restrict__ phi, const int64_t* __restrict__ cols,
+    const int64_t* __restrict__ row_ptr, int64_t node_start,
+    int64_t node_count, float* __restrict__ aggregate) {
+  const int lane = threadIdx.x & 31;
+  const int warp = threadIdx.x / 32;
+  const int warps_per_block = blockDim.x / 32;
+  for (int64_t work = blockIdx.x * warps_per_block + warp;
+       work < node_count * {{WORK_PER_NODE}};
+       work += gridDim.x * warps_per_block) {
+    const int64_t local_node = work / {{WORK_PER_NODE}};
+    const int component = work - local_node * {{WORK_PER_NODE}};
+    const int m_out = component / {{PATH_CHANNEL_TILES}};
+    const int path_tile = component - m_out * {{PATH_CHANNEL_TILES}};
+    const int path_index = path_tile / {{CHANNEL_TILES}};
+    const int channel = (path_tile - path_index * {{CHANNEL_TILES}}) * 32 + lane;
+    const int64_t node = node_start + local_node;
+{{PATH_BLOCKS}}
+  }
+}

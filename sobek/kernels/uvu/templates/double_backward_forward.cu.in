@@ -1,0 +1,37 @@
+// Receiver-owned directional UVU forward for one selected sector group.
+template <bool all_active>
+__global__ void sobek_uvu_directional_{{KERNEL_NAME}}(
+    const float* __restrict__ x, const float* __restrict__ sh,
+    const float* __restrict__ phi,
+    const float* __restrict__ radial_linear,
+    const float* __restrict__ d_x, const float* __restrict__ d_sh,
+    const float* __restrict__ d_phi,
+    const float* __restrict__ d_radial_linear,
+    bool active_dx, bool active_dsh, bool active_dphi, bool active_da,
+    const int64_t* __restrict__ cols,
+    const int64_t* __restrict__ row_ptr, int64_t node_count,
+    float* __restrict__ out) {
+  if constexpr (all_active) {
+    __builtin_assume(active_dx);
+    __builtin_assume(active_dsh);
+    __builtin_assume(active_dphi);
+    __builtin_assume(active_da);
+  }
+  const int lane = threadIdx.x & 31;
+  const int warp = threadIdx.x / 32;
+  const int warps_per_block = blockDim.x / 32;
+  for (int64_t work = blockIdx.x * warps_per_block + warp;
+       work < node_count * {{CHANNEL_TILES}};
+       work += gridDim.x * warps_per_block) {
+    const int64_t node = work / {{CHANNEL_TILES}};
+    const int channel = (work - node * {{CHANNEL_TILES}}) * 32 + lane;
+    if (channel < {{CHANNELS}}) {
+{{VALUE_DECLARATIONS}}
+      for (int64_t edge = row_ptr[node]; edge < row_ptr[node + 1]; ++edge) {
+        const int64_t src = cols[edge];
+{{PATH_BLOCKS}}
+      }
+{{STORES}}
+    }
+  }
+}

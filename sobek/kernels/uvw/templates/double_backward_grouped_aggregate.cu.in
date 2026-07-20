@@ -1,0 +1,17 @@
+// Receiver aggregate specialized for a fixed set of output components.
+__global__ void sobek_db_aggregate_{{GROUP_INDEX}}_m{{SUFFIX}}{{VARIANT_SUFFIX}}(
+    const float* __restrict__ x, const float* __restrict__ sh,
+    const float* __restrict__ phi, const float* __restrict__ d_x,
+    const float* __restrict__ d_sh, const float* __restrict__ d_phi,
+    const int64_t* __restrict__ cols,
+    const int64_t* __restrict__ row_ptr, int64_t node_start,
+    int64_t node_count, float* __restrict__ S, float* __restrict__ dS) {
+  for (int64_t work = blockIdx.x * blockDim.x + threadIdx.x;
+       work < node_count * {{TOTAL_INPUTS}};
+       work += gridDim.x * blockDim.x) {
+    const int64_t local_node = work / {{TOTAL_INPUTS}};
+    const int group_input = work - local_node * {{TOTAL_INPUTS}};
+    const int64_t node = node_start + local_node;
+{{PATH_BLOCKS}}
+  }
+}

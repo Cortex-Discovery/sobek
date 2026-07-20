@@ -1,0 +1,17 @@
+// Output-component-specialized receiver aggregation. Python fixes M_OUTS and
+// emits one independent accumulator set per component to expose load reuse.
+__global__ void sobek_receiver_aggregate_{{GROUP_INDEX}}_m{{M_OUT_SUFFIX}}(
+    const float* __restrict__ x, const float* __restrict__ sh,
+    const float* __restrict__ phi,
+    const int64_t* __restrict__ cols,
+    const int64_t* __restrict__ row_ptr, int64_t node_start,
+    int64_t node_count, float* __restrict__ aggregate) {
+  for (int64_t work = blockIdx.x * blockDim.x + threadIdx.x;
+       work < node_count * {{TOTAL_INPUTS}};
+       work += gridDim.x * blockDim.x) {
+    const int64_t local_node = work / {{TOTAL_INPUTS}};
+    const int group_input = work - local_node * {{TOTAL_INPUTS}};
+    const int64_t node = node_start + local_node;
+{{PATH_BLOCKS}}
+  }
+}

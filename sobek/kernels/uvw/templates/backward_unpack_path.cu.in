@@ -1,0 +1,8 @@
+    // Scatter one packed group path back into canonical radial-weight order.
+    if (index >= {{START}} && index < {{END}}) {
+      const int64_t path_index = index - {{START}};
+      const int64_t emb = path_index / {{PATH_MATRIX_SIZE}};
+      const int64_t local = path_index - emb * {{PATH_MATRIX_SIZE}};
+      grad_radial_linear[emb * {{WEIGHT_NUMEL}}
+          + {{WEIGHT_OFFSET}} + local] += grad_a[index];
+    }

@@ -1,0 +1,12 @@
+    if (parameter_work >= {{WORK_START}}
+        && parameter_work < {{WORK_END}}) {
+      const int local_work = parameter_work - {{WORK_START}};
+      const int emb = local_work / {{CHANNEL_TILES}};
+      const int channel = (local_work - emb * {{CHANNEL_TILES}}) * 32 + lane;
+      if (channel < {{CHANNELS}}) {
+        float value = 0.0f;
+{{NODE_REDUCTION}}
+        grad_radial_linear[emb * {{WEIGHT_NUMEL}} + {{WEIGHT_OFFSET}}
+            + channel] += value;
+      }
+    }

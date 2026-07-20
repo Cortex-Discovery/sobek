@@ -1,0 +1,20 @@
+  {
+    // A complete retained group set makes this aggregate reusable by backward.
+    const bool retained = receiver_aggregates.size() == {{GROUP_COUNT}};
+    const int64_t chunk_nodes = retained ? x.size(0) :
+        std::min<int64_t>(x.size(0), std::max<int64_t>(1,
+            {{SCRATCH_BYTES}} / {{BYTES_PER_NODE}}));
+    auto aggregate = retained ? receiver_aggregates[{{GROUP_INDEX}}] :
+        torch::empty({chunk_nodes * {{DIM_OUT}}, {{INNER}}}, x.options());
+    for (int64_t node_start = 0; node_start < x.size(0);
+         node_start += chunk_nodes) {
+      const int64_t node_count = std::min<int64_t>(
+          chunk_nodes, x.size(0) - node_start);
+{{AGGREGATE_LAUNCH}}
+      sobek_uvu_add_{{GROUP_INDEX}}<<<
+          sobek_sm_count * 4, 256, 0, stream>>>(
+          aggregate.data_ptr<float>(), radial_linear.data_ptr<float>(),
+          node_start, node_count, out.data_ptr<float>());
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+    }
+  }

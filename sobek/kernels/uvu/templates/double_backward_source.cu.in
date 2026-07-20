@@ -1,0 +1,29 @@
+// Source-CSR ownership makes second grad_x deterministic and atomic-free.
+template <bool all_active>
+__global__ void sobek_uvu_directional_grad_x(
+    const float* __restrict__ grad_out, const float* __restrict__ sh,
+    const float* __restrict__ phi,
+    const float* __restrict__ radial_linear,
+    const float* __restrict__ d_sh, const float* __restrict__ d_phi,
+    const float* __restrict__ d_radial_linear,
+    bool active_dsh, bool active_dphi, bool active_da,
+    const int64_t* __restrict__ rows,
+    const int64_t* __restrict__ source_perm,
+    const int64_t* __restrict__ source_row_ptr, int64_t source_count,
+    float* __restrict__ grad_x) {
+  if constexpr (all_active) {
+    __builtin_assume(active_dsh);
+    __builtin_assume(active_dphi);
+    __builtin_assume(active_da);
+  }
+  const int lane = threadIdx.x & 31;
+  const int warp = threadIdx.x / 32;
+  const int warps_per_block = blockDim.x / 32;
+  for (int64_t work = blockIdx.x * warps_per_block + warp;
+       work < source_count * {{INPUT_TILES}};
+       work += gridDim.x * warps_per_block) {
+    const int64_t node = work / {{INPUT_TILES}};
+    const int input_tile = work - node * {{INPUT_TILES}};
+{{INPUT_BLOCKS}}
+  }
+}
