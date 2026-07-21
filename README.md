@@ -1,82 +1,18 @@
 # Sobek
 
-Sobek is a thoroughly optimized CUDA backend for edge-conditioned equivariant
-tensor-product convolutions. Its defining difference is not only how it
-executes the tensor product, but where its API boundary begins.
+[Preprint: *Sobek: Streaming Equivariant Tensor Product Convolutions*](https://arxiv.org/abs/2607.18074)
 
-Most externally weighted tensor-product backends expect the caller to create
-and pass one complete tensor-product weight vector per edge:
+Sobek is an optimized CUDA backend for edge-conditioned equivariant
+tensor-product convolutions.
 
-```text
-edge_weight: [num_edges, weight_numel]
-```
+It is *fast* (see the [preprint](https://arxiv.org/abs/2607.18074)).
+It is *exact*, with no algorithmic approximations or tricks.
+And it does all of this in *bounded memory*.
 
-`weight_numel` is often large because it contains weights for every valid
-tensor-product path and channel combination. Replicating that width across
-every edge can make `edge_weight` one of the largest allocations in the model.
+## Usage
 
-The backend then applies the tensor product and reduces edge messages into
-receiver nodes. Depending on the level of fusion, the pipeline may also create:
-
-```text
-edge_message: [num_edges, output_width]
-```
-
-Sobek does not accept `edge_weight`. It moves the boundary earlier and accepts
-the compact radial edge embedding:
-
-```text
-edge_embedding: [num_edges, radial_width]
-```
-
-and the learned radial projection matrix:
-
-```text
-radial_linear: [radial_width, weight_numel]
-```
-
-From there, Sobek handles the radial projection, equivariant tensor product,
-and graph reduction as one streamed operation. It never materializes either of
-these edge-sized intermediates:
-
-```python
-edge_weight = edge_embedding @ radial_linear
-edge_message = tensor_product(x_sender, spherical_harmonics, edge_weight)
-```
-
-Its generated CUDA kernels, specialized contraction schedules, and cuBLAS
-operations work on bounded receiver- and source-owned chunks and reduce
-directly into nodes. Increasing the edge count still grows the graph indices,
-spherical harmonics, and compact edge embeddings—the data that must exist—but
-it does not create a tensor-product weight workspace that scales as
-`num_edges * weight_numel`, and Sobek's tensor-product scratch remains bounded.
-
-## What Sobek optimizes
-
-Tensor-product libraries such as [e3nn](https://github.com/e3nn/e3nn),
-[OpenEquivariance](https://github.com/PassionLab/OpenEquivariance),
-[FlashTP](https://github.com/SNU-ARC/flashTP), and
-[cuEquivariance](https://github.com/NVIDIA/cuEquivariance) provide different
-levels of optimization for the tensor product itself. OpenEquivariance,
-FlashTP, and cuEquivariance also provide convolution-oriented paths with
-additional fusion around graph gather, tensor-product execution, and
-reduction. Their exact APIs and supported fusion boundaries differ.
-
-Sobek moves the core convolution boundary one step earlier by fusing the final
-radial projection into the tensor-product convolution. At the common
-externally weighted boundary, the caller must first expand the compact radial
-embedding into a full tensor-product weight vector for every edge:
-
-```python
-# Conventional externally weighted TP/TPConv boundary (pseudocode)
-edge_weight = edge_embedding @ radial_linear       # [E, weight_numel]
-out = tp_conv(x, edge_index, sh, edge_weight)
-```
-
-A fused convolution can avoid the separate edge-message tensor shown in the
-introduction, but an externally weighted call still receives the expanded
-per-edge weights. Sobek's `TPConv` instead receives the smaller edge embedding
-and the shared projection matrix:
+Pass Sobek the compact radial embedding and the last linear projection instead
+of expanding a complete tensor-product weight vector for every edge:
 
 ```python
 from sobek.nn import TPConv
@@ -89,22 +25,29 @@ conv = TPConv(
     internal_weights=False,
 ).cuda()
 
-# No edge_weight argument and no [E, weight_numel] allocation.
+edge_embedding = radial_network(edge_features)
 out = conv(
     x,
     edge_index,
-    sh,
+    spherical_harmonics,
     edge_embedding,
-    radial_linear=radial_linear,
+    radial_linear=final_projection.weight.T.contiguous(),
 )
 ```
 
-This boundary is designed for radial networks that produce a relatively small
-edge embedding and end with a large bias-free linear projection to tensor-
-product weights. Keep the radial network up to that last projection, then pass
-its activations and projection matrix to Sobek. The avoided
-`[num_edges, weight_numel]` allocation is what removes that source of
-edge-count-dependent memory growth.
+Sobek handles the radial projection, equivariant tensor product, and graph
+reduction as one streamed operation. It never materializes either edge-sized
+intermediate:
+
+```python
+edge_weight = edge_embedding @ radial_linear
+edge_message = tensor_product(x_sender, spherical_harmonics, edge_weight)
+```
+
+Generated CUDA kernels and cuBLAS operations work on bounded receiver- and
+source-owned chunks and reduce directly into nodes. Graph indices, spherical
+harmonics, and compact edge embeddings still grow with the edge count, but
+Sobek does not create a tensor-product weight workspace.
 
 Sobek currently provides:
 
@@ -153,22 +96,6 @@ export PATH="${CUDA_HOME}/bin:${PATH}"
 ```
 
 Substitute the actual installation prefix if CUDA 13.3 is installed elsewhere.
-Verify both the compiler and PyTorch's resolved toolkit before the first Sobek
-invocation:
-
-```bash
-"${CUDA_HOME}/bin/nvcc" --version
-uv run python -c 'from torch.utils.cpp_extension import CUDA_HOME; print(CUDA_HOME)'
-```
-
-The first command should report release 13.3, and the second should print the
-same installation prefix assigned above. When switching compiler versions,
-also select a fresh PyTorch extension cache so a kernel built by the previous
-compiler is not reused:
-
-```bash
-export TORCH_EXTENSIONS_DIR=/tmp/sobek-torch-extensions-cuda-13.3
-```
 
 The first call for a new tensor-product problem compiles specialized CUDA.
 PyTorch caches the resulting extension; subsequent processes reuse it when
@@ -187,6 +114,29 @@ Sobek creates the directory as needed and writes files named
 `uvw_backward_0123456789abcdef.cu`. Content-addressed names keep distinct
 specializations separate; repeated and concurrent writes replace the same
 file atomically. No source files are written when the variable is unset.
+
+## What Sobek optimizes
+
+Tensor-product libraries such as [e3nn](https://github.com/e3nn/e3nn),
+[OpenEquivariance](https://github.com/PassionLab/OpenEquivariance),
+[FlashTP](https://github.com/SNU-ARC/flashTP), and
+[cuEquivariance](https://github.com/NVIDIA/cuEquivariance) optimize different
+parts of tensor-product execution. Some also fuse graph gather, convolution,
+and reduction, with different APIs and supported boundaries.
+
+At the common externally weighted boundary, the caller first expands the
+compact radial embedding into a complete tensor-product weight vector for
+every edge:
+
+```python
+# Conventional externally weighted TP/TPConv boundary (pseudocode)
+edge_weight = edge_embedding @ radial_linear  # [E, weight_numel]
+out = tp_conv(x, edge_index, sh, edge_weight)
+```
+
+Sobek moves the boundary earlier by fusing that final radial projection into
+the tensor-product convolution. This avoids the `[num_edges, weight_numel]`
+allocation while preserving fully connected multiplicity mixing.
 
 ## Public API
 
@@ -351,6 +301,22 @@ state:
 ```python
 ieee_conv = TPConv(..., phi_dim=16, gemm="ieee")
 tf32_conv = TPConv(..., phi_dim=16, gemm="tf32")
+```
+
+## Citation
+
+If you use Sobek in your work, please cite:
+
+```bibtex
+@misc{chorosajev2026sobek,
+  title         = {Sobek: Streaming Equivariant Tensor Product Convolutions},
+  author        = {Vladimir Choro\v{s}ajev and C\'{e}dric B\'{e}ny},
+  year          = {2026},
+  eprint        = {2607.18074},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG},
+  url           = {https://arxiv.org/abs/2607.18074},
+}
 ```
 
 ## Benchmarks
