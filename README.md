@@ -404,3 +404,9 @@ candidate instead.
 
 Reference comparisons use `sobek.reference.ReferenceTPConv`; they are not part
 of runtime dispatch.
+
+## License
+
+Copyright 2026 Cortex Discovery GmbH.
+
+Sobek is licensed under the [Apache License 2.0](LICENSE).
